@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Королевский Крест — Карточная стратегия</title>
+<style>
+  :root {
+    --bg: #0f1713;
+    --felt: #162920;
+    --felt-border: #2a4a3a;
+    --gold: #d4af37;
+    --gold-dim: #9c7f22;
+    --text: #f0ece1;
+    --muted: #9aa8a0;
+    --card-bg: #fcfaf2;
+    --red: #c92a2a;
+    --black: #181a1b;
+    --panel: #131f19;
+    --accent: #2f6b4f;
+    --danger: #9e2a2b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at center, #1b3327 0%, var(--bg) 100%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 18px;
+    background: rgba(10, 16, 13, 0.85);
+    border-bottom: 1px solid var(--felt-border);
+    flex-wrap: wrap;
+    gap: 10px;
+    z-index: 10;
+  }
+  .logo {
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--gold);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .status-bar {
+    font-size: 0.9rem;
+    color: var(--text);
+    background: rgba(255,255,255,0.06);
+    padding: 5px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--felt-border);
+  }
+  .top-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    background: var(--felt);
+    color: var(--text);
+    border: 1px solid var(--gold-dim);
+    padding: 7px 13px;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  button:hover:not(:disabled) {
+    background: #213d30;
+    border-color: var(--gold);
+    transform: translateY(-1px);
+  }
+  button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    border-color: #3a4a42;
+  }
+  button.primary {
+    background: linear-gradient(135deg, #2d6a4f, #1b4332);
+    border-color: var(--gold);
+  }
+  button.danger {
+    background: rgba(158, 42, 43, 0.35);
+    border-color: #c94a4a;
+  }
+  
+  .main-layout {
+    display: grid;
+    grid-template-columns: 1fr 290px;
+    gap: 14px;
+    padding: 14px;
+    flex: 1;
+    max-width: 1280px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  @media (max-width: 900px) {
+    .main-layout { grid-template-columns: 1fr; }
+  }
+  .board-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--felt);
+    border: 2px solid var(--felt-border);
+    border-radius: 16px;
+    padding: 40px 14px 14px 14px; /* Опускаем крест */
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.45);
+    gap: 20px;
+    position: relative;
+  }
+  .cross-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 128px);
+    grid-template-rows: repeat(3, 165px);
+    gap: 12px;
+    justify-content: center;
+    align-items: center;
+    margin-top: 10px;
+  }
+  @media (max-width: 500px) {
+    .cross-grid {
+      grid-template-columns: repeat(3, 98px);
+      grid-template-rows: repeat(3, 134px);
+      gap: 7px;
+    }
+    .board-area { padding-top: 20px; }
+  }
+  .slot {
+    width: 100%;
+    height: 100%;
+    border: 2px dashed rgba(212, 175, 55, 0.35);
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.22);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px;
+    transition: border-color 0.15s, background 0.15s;
+    overflow: visible;
+  }
+  .slot.targetable {
+    border-color: var(--gold);
+    background: rgba(212, 175, 55, 0.12);
+    cursor: pointer;
+  }
+  .slot-label {
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-bottom: 3px;
+    text-align: center;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .slot.house {
+    border-style: solid;
+    border-color: rgba(212, 175, 55, 0.55);
+    background: rgba(212, 175, 55, 0.06);
+  }
+  .slot.deck-slot {
+    border-style: solid;
+    border-color: var(--gold-dim);
+    justify-content: center;
+    background: radial-gradient(circle, #223d30, #12211a);
+  }
+  .deck-box {
+    width: 76px;
+    height: 106px;
+    border-radius: 9px;
+    background: repeating-linear-gradient(45deg, #7a1c1c, #7a1c1c 6px, #5e1313 6px, #5e1313 12px);
+    border: 2px solid var(--gold);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+  }
+  .deck-count {
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 1px 3px #000;
+  }
+  .deck-title { font-size: 0.65rem; letter-spacing: 1px; color: var(--gold); }
+  .pass-badge {
+    margin-top: 6px;
+    font-size: 0.72rem;
+    color: var(--gold);
+    background: rgba(0,0,0,0.45);
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+  .pile-cards {
+    position: relative;
+    width: 82px;
+    flex: 1;
+  }
+  @media (max-width: 500px) {
+    .pile-cards { width: 68px; }
+    .deck-box { width: 62px; height: 88px; }
+  }
+  .card {
+    width: 82px;
+    height: 112px;
+    background: var(--card-bg);
+    border-radius: 8px;
+    border: 1px solid #bbb;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+    position: absolute;
+    left: 0;
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s, top 0.15s, left 0.15s;
+  }
+  @media (max-width: 500px) {
+    .card { width: 68px; height: 92px; font-size: 0.85rem; }
+  }
+  .card.red { color: var(--red); }
+  .card.black { color: var(--black); }
+  .card.selected {
+    transform: translateY(-8px) scale(1.04);
+    box-shadow: 0 0 0 3px var(--gold), 0 8px 16px rgba(0,0,0,0.6);
+    z-index: 50 !important;
+  }
+  .card.in-hand {
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+  }
+  .card-top { font-size: 0.92rem; line-height: 1; }
+  .card-center { font-size: 1.55rem; text-align: center; line-height: 1; }
+  .card-bot { font-size: 0.75rem; text-align: right; line-height: 1; opacity: 0.7; }
+  
+  .hand-section {
+    width: 100%;
+    background: rgba(0,0,0,0.28);
+    border: 1px solid var(--felt-border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .hand-info {
+    font-size: 0.88rem;
+    color: var(--text);
+    text-align: center;
+  }
+  .badge-req {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 0.8rem;
+  }
+  .badge-yes { background: rgba(201, 42, 42, 0.35); color: #ff8787; border: 1px solid #fa5252; }
+  .badge-no { background: rgba(47, 107, 79, 0.45); color: #8ce99a; border: 1px solid #51cf66; }
+  .hand-cards {
+    display: flex;
+    gap: 12px;
+    min-height: 114px;
+    align-items: center;
+    justify-content: center;
+  }
+  .action-bar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--felt-border);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel h3 {
+    font-size: 0.95rem;
+    color: var(--gold);
+    margin-bottom: 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    padding-bottom: 5px;
+  }
+  .player-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 8px;
+    border-radius: 7px;
+    margin-bottom: 5px;
+    background: rgba(255,255,255,0.03);
+    font-size: 0.85rem;
+  }
+  .player-row.active-turn {
+    background: rgba(212, 175, 55, 0.16);
+    border: 1px solid var(--gold-dim);
+  }
+  
+  .log-box {
+    flex: 1;
+    max-height: 400px;
+    overflow-y: auto;
+    font-size: 0.8rem;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .log-entry { border-bottom: 1px solid rgba(255,255,255,0.04); padding-bottom: 3px; }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #14221b;
+    border: 1px solid var(--gold);
+    border-radius: 14px;
+    max-width: 560px;
+    width: 100%;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 20px;
+    box-shadow: 0 12px 35px rgba(0,0,0,0.75);
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--felt-border);
+    padding-bottom: 8px;
+  }
+  .modal-header h2 { font-size: 1.15rem; color: var(--gold); }
+  .modal p, .modal li {
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: #e4dfd3;
+    margin-bottom: 8px;
+  }
+  .modal ul { padding-left: 18px; margin-bottom: 10px; }
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 0.85rem; color: var(--gold); margin-bottom: 6px; }
+  select, input[type="text"] {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--felt-border);
+    background: #0d1712;
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+  .hint-small { font-size: 0.78rem; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">♛ КОРОЛЕВСКИЙ КРЕСТ</div>
+  <div class="status-bar" id="statusBar">Настройте партию для начала</div>
+  <div class="top-btns">
+    <button onclick="openModal('rulesModal')">📜 Правила</button>
+    <button class="primary" onclick="openModal('newGameModal')">⚙ Новая игра</button>
+  </div>
+</header>
+
+<div class="main-layout">
+  <div class="board-area">
+    
+    <div class="cross-grid" id="crossGrid">
+      <!-- Row 1 -->
+      <div class="slot" id="pile-0" onclick="handleSlotClick('pile', 0)">
+        <div class="slot-label">Стопка 1</div>
+        <div class="pile-cards" id="pile-cards-0"></div>
+      </div>
+      <div class="slot house" id="house-spades" onclick="handleSlotClick('house', '♠')">
+        <div class="slot-label" id="label-house-♠">Дом ♠</div>
+        <div class="pile-cards" id="house-cards-♠"></div>
+      </div>
+      <div class="slot" id="pile-1" onclick="handleSlotClick('pile', 1)">
+        <div class="slot-label">Стопка 2</div>
+        <div class="pile-cards" id="pile-cards-1"></div>
+      </div>
+
+      <!-- Row 2 -->
+      <div class="slot house" id="house-clubs" onclick="handleSlotClick('house', '♣')">
+        <div class="slot-label" id="label-house-♣">Дом ♣</div>
+        <div class="pile-cards" id="house-cards-♣"></div>
+      </div>
+      <div class="slot deck-slot">
+        <div class="deck-box">
+          <div class="deck-count" id="deckCount">48</div>
+          <div class="deck-title">КОЛОДА</div>
+        </div>
+        <div class="pass-badge">Пасов подряд: <span id="passCount">0</span></div>
+      </div>
+      <div class="slot house" id="house-hearts" onclick="handleSlotClick('house', '♥')">
+        <div class="slot-label" id="label-house-♥">Дом ♥</div>
+        <div class="pile-cards" id="house-cards-♥"></div>
+      </div>
+
+      <!-- Row 3 -->
+      <div class="slot" id="pile-3" onclick="handleSlotClick('pile', 3)">
+        <div class="slot-label">Стопка 4</div>
+        <div class="pile-cards" id="pile-cards-3"></div>
+      </div>
+      <div class="slot house" id="house-diamonds" onclick="handleSlotClick('house', '♦')">
+        <div class="slot-label" id="label-house-♦">Дом ♦</div>
+        <div class="pile-cards" id="house-cards-♦"></div>
+      </div>
+      <div class="slot" id="pile-2" onclick="handleSlotClick('pile', 2)">
+        <div class="slot-label">Стопка 3</div>
+        <div class="pile-cards" id="pile-cards-2"></div>
+      </div>
+    </div>
+
+    <div class="hand-section">
+      <div class="hand-info">
+        Ваша закрытая рука (<span id="handOwnerName">—</span>) •
+        Обязательно выложить с руки: <span id="mustPlayBadge" class="badge-req badge-yes">ДА</span>
+      </div>
+      <div class="hand-cards" id="handCards"></div>
+      <div class="action-bar">
+        <button id="btnReset" onclick="resetTurn()" disabled>↩ Сбросить ход</button>
+        <button id="btnEndTurn" class="primary" onclick="endTurn()" disabled>✔ Завершить ход</button>
+        <button id="btnPass" class="danger" onclick="passTurn()" disabled>⏭ Пропустить ход (Пас)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="panel">
+      <h3>Игроки и Дома</h3>
+      <div id="playersList"></div>
+    </div>
+    <div class="panel" style="flex:1;">
+      <h3>Летопись партии</h3>
+      <div class="log-box" id="gameLog"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: New Game -->
+<div class="modal-backdrop open" id="newGameModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>♛ Новая партия — Королевский Крест</h2>
+      <button onclick="closeModal('newGameModal')">✕</button>
+    </div>
+    <div class="form-group">
+      <label>Количество игроков:</label>
+      <select id="playerCountSelect">
+        <option value="2">2 игрока (по 2 Дома каждому)</option>
+        <option value="3">3 игрока (по 1 Дому + 1 буферный Дом)</option>
+        <option value="4">4 игрока (по 1 Дому каждому)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Режим соперников:</label>
+      <select id="gameModeSelect">
+        <option value="bots">Против ботов (1 человек + боты)</option>
+        <option value="hotseat">Hot-Seat (живые игроки по очереди на одном экране)</option>
+      </select>
+    </div>
+    <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px;">
+      <button onclick="openModal('rulesModal')">📜 Читать правила</button>
+      <button class="primary" onclick="startLocalGame()">Начать игру</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Hot-Seat Pass Screen -->
+<div class="modal-backdrop" id="hotseatModal">
+  <div class="modal" style="text-align:center;">
+    <div class="modal-header">
+      <h2>Передача хода</h2>
+    </div>
+    <p id="hotseatText" style="font-size:1.05rem; margin:18px 0;">Передайте устройство следующему игроку.</p>
+    <button class="primary" onclick="revealHotseatHand()">Открыть мою руку</button>
+  </div>
+</div>
+
+<!-- Modal: Rules -->
+<div class="modal-backdrop" id="rulesModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>📜 Правила игры «Королевский Крест»</h2>
+      <button onclick="closeModal('rulesModal')">✕</button>
+    </div>
+    <p><strong>Основная цель в игре</strong> — первым собрать свою масть от Туза до Короля в личном Доме.</p>
+    <p><strong>Количество игроков влияет на расклад:</strong></p>
+    <ul>
+      <li><strong>2 игрока</strong> — каждому игроку выдаётся два Дома, которые нужно собрать.</li>
+      <li><strong>3 игрока</strong> — помимо 3-х Домов игроков, на столе есть буферный Дом, который никому не принадлежит и не приносит победы, даже если собрать его полностью.</li>
+      <li><strong>4 игрока</strong> — у каждого игрока только один свой Дом.</li>
+    </ul>
+    <p>Начальный крест выкладывается так: 4 Туза лежат в Домах со старта игры, 4 угловые Стопки остаются пустыми, а в центре находится закрытая Колода (48 карт). Каждый игрок получает по 3 закрытые карты в руку.</p>
+    <p><strong>Правила хода:</strong></p>
+    <ul>
+      <li>Вам обязательно выложить ровно одну карту из своей руки на стол (в Стопку или в Дом).</li>
+      <li>Вы можете перекладывать карты в кресте неограниченное количество раз, и обязательно использовать одну карту из своей руки.</li>
+      <li>Если вы начали переставлять карты на столе, кнопка «Пас» блокируется: либо доведите комбинацию до выкладки карты с руки, либо нажмите «Сбросить ход», чтобы вернуть стол и получить возможность спасовать.</li>
+      <li>Если у вас нет подходящего хода с руки, вы пропускаете ход (Пас).</li>
+      <li>В конце хода вы добираете недостающую карту из Колоды (если в ней ещё остались карты).</li>
+    </ul>
+    <p><strong>Расстановка карт:</strong></p>
+    <ul>
+      <li><strong>В Стопках:</strong> чередовать чёрные и красные масти от большего к меньшему (К → Д → В → 10 ... → 2). На пустую стопку можно положить любую карту.</li>
+      <li><strong>В Домах:</strong> только карты масти этого Дома от меньшего к большему (Т → 2 → 3 ... → К). Брать карты из Дома обратно запрещено.</li>
+    </ul>
+    <p><strong>Если все игроки подряд пропустили ход:</strong></p>
+    <ul>
+      <li>Если Колода ещё не пуста — все игроки сбрасывают карты с рук обратно в Колоду, она перетасовывается, и каждому снова раздаётся по 3 карты.</li>
+      <li>Если Колода уже пуста (или у всех закончились карты) — игра мгновенно останавливается, и побеждает тот, у кого в личном Доме собрано больше карт.</li>
+    </ul>
+    <p><strong>Король</strong> — первый игрок, чей Дом (или оба Дома при игре вдвоём) оказался собран полностью.</p>
+
+  </div>
+</div>
+
+<script>
+const SUITS = ['♠', '♣', '♥', '♦'];
+const RANKS = [1,2,3,4,5,6,7,8,9,10,11,12,13];
+const RANK_NAMES = {1:'Т',2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'В',12:'Д',13:'К'};
+const SUIT_COLORS = {'♠':'black', '♣':'black', '♥':'red', '♦':'red'};
+
+const PILE_OFFSETS = [
+  { dx: -12, dy: -16 },
+  { dx: 12, dy: -16 },
+  { dx: 12, dy: 16 },
+  { dx: -12, dy: 16 }
+];
+
+let state = {
+  mode: 'bots', 
+  players: [],
+  turnIndex: 0,
+  deck: [],
+  piles: [[], [], [], []],
+  houses: {'♠':[], '♣':[], '♥':[], '♦':[]},
+  passesInRow: 0,
+  playedFromHandThisTurn: false,
+  boardChangedThisTurn: false,
+  turnSnapshot: null,
+  selected: null, 
+  hotseatHidden: false,
+  gameOver: false,
+  logs: []
+};
+
+function openModal(id) {
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function addLog(msg) {
+  state.logs.unshift(msg);
+  if (state.logs.length > 60) state.logs.pop();
+  const box = document.getElementById('gameLog');
+  box.innerHTML = state.logs.map(l => `<div class="log-entry">• ${l}</div>`).join('');
+}
+
+function createDeck() {
+  const d = [];
+  for (const s of SUITS) {
+    for (const r of RANKS) {
+      if (r === 1) continue;
+      d.push({ suit: s, rank: r, color: SUIT_COLORS[s] });
+    }
+  }
+  return shuffle(d);
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startLocalGame() {
+  const count = parseInt(document.getElementById('playerCountSelect').value, 10);
+  const mode = document.getElementById('gameModeSelect').value;
+  const players = [];
+  const shuffledSuits = shuffle(SUITS);
+
+  if (count === 2) {
+    players.push({ id: 'p0', name: mode === 'bots' ? 'Вы' : 'Игрок 1', isBot: false, houses: [shuffledSuits[0], shuffledSuits[1]], hand: [] });
+    players.push({ id: 'p1', name: mode === 'bots' ? 'Бот Советник' : 'Игрок 2', isBot: mode === 'bots', houses: [shuffledSuits[2], shuffledSuits[3]], hand: [] });
+  } else if (count === 3) {
+    players.push({ id: 'p0', name: mode === 'bots' ? 'Вы' : 'Игрок 1', isBot: false, houses: [shuffledSuits[0]], hand: [] });
+    players.push({ id: 'p1', name: mode === 'bots' ? 'Бот Князь' : 'Игрок 2', isBot: mode === 'bots', houses: [shuffledSuits[1]], hand: [] });
+    players.push({ id: 'p2', name: mode === 'bots' ? 'Бот Барон' : 'Игрок 3', isBot: mode === 'bots', houses: [shuffledSuits[2]], hand: [] });
+  } else {
+    for (let i = 0; i < 4; i++) {
+      players.push({
+        id: 'p' + i,
+        name: mode === 'bots' ? (i === 0 ? 'Вы' : `Бот #${i}`) : `Игрок ${i + 1}`,
+        isBot: mode === 'bots' && i > 0,
+        houses: [shuffledSuits[i]],
+        hand: []
+      });
+    }
+  }
+
+  const deck = createDeck();
+  players.forEach(p => {
+    for (let i = 0; i < 3; i++) p.hand.push(deck.pop());
+  });
+
+  state = {
+    mode,
+    players,
+    turnIndex: 0,
+    deck,
+    piles: [[], [], [], []],
+    houses: {
+      '♠': [{ suit: '♠', rank: 1, color: 'black' }],
+      '♣': [{ suit: '♣', rank: 1, color: 'black' }],
+      '♥': [{ suit: '♥', rank: 1, color: 'red' }],
+      '♦': [{ suit: '♦', rank: 1, color: 'red' }]
+    },
+    passesInRow: 0,
+    playedFromHandThisTurn: false,
+    boardChangedThisTurn: false,
+    turnSnapshot: null,
+    selected: null,
+    hotseatHidden: false,
+    gameOver: false,
+    logs: []
+  };
+
+  closeModal('newGameModal');
+  addLog(`Партия началась (${count} игр., режим: ${mode === 'bots' ? 'Против ботов' : 'Hot-Seat'}).`);
+  beginTurn();
+}
+
+function saveTurnSnapshot() {
+  state.turnSnapshot = JSON.stringify({
+    players: state.players,
+    piles: state.piles,
+    houses: state.houses,
+    deck: state.deck
+  });
+}
+
+function resetTurn() {
+  if (!state.turnSnapshot || state.gameOver) return;
+  const snap = JSON.parse(state.turnSnapshot);
+  state.players = snap.players;
+  state.piles = snap.piles;
+  state.houses = snap.houses;
+  state.deck = snap.deck;
+  state.playedFromHandThisTurn = false;
+  state.boardChangedThisTurn = false;
+  state.selected = null;
+  addLog(`${currentPlayer().name} сбросил(а) действия хода.`);
+  render();
+}
+
+function currentPlayer() {
+  return state.players[state.turnIndex];
+}
+
+function beginTurn() {
+  if (checkVictory()) return;
+  const p = currentPlayer();
+  state.playedFromHandThisTurn = false;
+  state.boardChangedThisTurn = false;
+  state.selected = null;
+  saveTurnSnapshot();
+
+  if (state.mode === 'hotseat' && !p.isBot) {
+    state.hotseatHidden = true;
+    document.getElementById('hotseatText').textContent = `Ход переходит к игроку: ${p.name} (Дома: ${p.houses.join(', ')})`;
+    openModal('hotseatModal');
+  } else {
+    state.hotseatHidden = false;
+  }
+
+  render();
+
+  if (p.isBot && !state.gameOver) {
+    setTimeout(executeBotTurn, 650);
+  }
+}
+
+function revealHotseatHand() {
+  state.hotseatHidden = false;
+  closeModal('hotseatModal');
+  render();
+}
+
+function canPlaceOnPile(card, pileIdx) {
+  const pile = state.piles[pileIdx];
+  if (pile.length === 0) return true;
+  const top = pile[pile.length - 1];
+  return top.color !== card.color && top.rank === card.rank + 1;
+}
+
+function canPlaceOnHouse(card, suit) {
+  if (card.suit !== suit) return false;
+  const house = state.houses[suit];
+  const top = house[house.length - 1];
+  return card.rank === top.rank + 1;
+}
+
+function handleCardClick(e, zone, pileIdx, cardIdx) {
+  e.stopPropagation();
+  if (state.gameOver || state.hotseatHidden) return;
+  const p = currentPlayer();
+  if (p.isBot) return;
+
+  if (zone === 'hand') {
+    if (state.playedFromHandThisTurn) {
+      addLog('Вы уже выложили 1 обязательную карту с руки в этом ходу.');
+      return;
+    }
+    if (state.selected && state.selected.zone === 'hand' && state.selected.cardIdx === cardIdx) {
+      state.selected = null;
+    } else {
+      state.selected = { zone: 'hand', cardIdx };
+    }
+  } else if (zone === 'pile') {
+    const pile = state.piles[pileIdx];
+    for (let i = cardIdx; i < pile.length - 1; i++) {
+      if (pile[i].color === pile[i+1].color || pile[i].rank !== pile[i+1].rank + 1) {
+        return;
+      }
+    }
+    if (state.selected && state.selected.zone === 'pile' && state.selected.pileIdx === pileIdx && state.selected.cardIdx === cardIdx) {
+      state.selected = null;
+    } else if (state.selected) {
+      handleSlotClick('pile', pileIdx);
+      return;
+    } else {
+      state.selected = { zone: 'pile', pileIdx, cardIdx };
+    }
+  }
+  render();
+}
+
+function handleSlotClick(targetZone, targetId) {
+  if (!state.selected || state.gameOver || state.hotseatHidden) return;
+  const p = currentPlayer();
+  if (p.isBot) return;
+
+  const sel = state.selected;
+
+  if (sel.zone === 'hand') {
+    const card = p.hand[sel.cardIdx];
+    if (targetZone === 'pile') {
+      if (!canPlaceOnPile(card, targetId)) return;
+      p.hand.splice(sel.cardIdx, 1);
+      state.piles[targetId].push(card);
+      state.playedFromHandThisTurn = true;
+      state.boardChangedThisTurn = true;
+      state.selected = null;
+      addLog(`${p.name} выложил(а) с руки ${formatCard(card)} в Стопку ${targetId + 1}.`);
+    } else if (targetZone === 'house') {
+      if (!canPlaceOnHouse(card, targetId)) return;
+      p.hand.splice(sel.cardIdx, 1);
+      state.houses[targetId].push(card);
+      state.playedFromHandThisTurn = true;
+      state.boardChangedThisTurn = true;
+      state.selected = null;
+      addLog(`${p.name} отправил(а) с руки ${formatCard(card)} в Дом ${targetId}.`);
+    }
+  } else if (sel.zone === 'pile') {
+    const srcPile = state.piles[sel.pileIdx];
+    const movingCards = srcPile.slice(sel.cardIdx);
+    const bottomCard = movingCards[0];
+
+    if (targetZone === 'pile') {
+      if (sel.pileIdx === targetId) { state.selected = null; render(); return; }
+      if (!canPlaceOnPile(bottomCard, targetId)) return;
+      srcPile.splice(sel.cardIdx);
+      state.piles[targetId].push(...movingCards);
+      state.boardChangedThisTurn = true;
+      state.selected = null;
+      addLog(`${p.name} переложил(а) ${formatCard(bottomCard)} (${movingCards.length} карт.) в Стопку ${targetId + 1}.`);
+    } else if (targetZone === 'house') {
+      if (movingCards.length !== 1) return;
+      if (!canPlaceOnHouse(bottomCard, targetId)) return;
+      srcPile.pop();
+      state.houses[targetId].push(bottomCard);
+      state.boardChangedThisTurn = true;
+      state.selected = null;
+      addLog(`${p.name} поднял(а) ${formatCard(bottomCard)} в Дом ${targetId}.`);
+    }
+  }
+
+  render();
+  if (checkVictory()) return;
+}
+
+function endTurn() {
+  if (!state.playedFromHandThisTurn || state.gameOver) return;
+  const p = currentPlayer();
+  if (state.deck.length > 0 && p.hand.length < 3) {
+    p.hand.push(state.deck.pop());
+  }
+  state.passesInRow = 0;
+  addLog(`${p.name} завершил(а) ход.`);
+  if (checkVictory()) return;
+  nextPlayer();
+}
+
+function passTurn() {
+  if (state.boardChangedThisTurn || state.playedFromHandThisTurn || state.gameOver) return;
+  const p = currentPlayer();
+  state.passesInRow++;
+  addLog(`${p.name} пропустил(а) ход (Пас ${state.passesInRow}/${state.players.length}).`);
+
+  if (state.passesInRow >= state.players.length) {
+    if (state.deck.length > 0) {
+      addLog('Все игроки спасовали! Руки сбрасываются в Колоду, идёт перетасовка и раздача по 3 карты.');
+      state.players.forEach(pl => {
+        while (pl.hand.length > 0) state.deck.push(pl.hand.pop());
+      });
+      state.deck = shuffle(state.deck);
+      state.players.forEach(pl => {
+        for (let i = 0; i < 3 && state.deck.length > 0; i++) {
+          pl.hand.push(state.deck.pop());
+        }
+      });
+      state.passesInRow = 0;
+    } else {
+      finishByHouseCount();
+      return;
+    }
+  }
+  nextPlayer();
+}
+
+function nextPlayer() {
+  state.turnIndex = (state.turnIndex + 1) % state.players.length;
+  beginTurn();
+}
+
+function checkVictory() {
+  for (const p of state.players) {
+    const allComplete = p.houses.every(s => state.houses[s].length === 13);
+    if (allComplete) {
+      state.gameOver = true;
+      addLog(`👑 ПОБЕДА! ${p.name} собрал(а) свои Дома (${p.houses.join(', ')}) и становится Королём!`);
+      render();
+      return true;
+    }
+  }
+  if (state.deck.length === 0 && state.players.every(p => p.hand.length === 0)) {
+    finishByHouseCount();
+    return true;
+  }
+  return false;
+}
+
+function finishByHouseCount() {
+  state.gameOver = true;
+  let bestPlayer = state.players[0];
+  let bestScore = -1;
+  state.players.forEach(p => {
+    const score = p.houses.reduce((sum, s) => sum + state.houses[s].length, 0);
+    if (score > bestScore) {
+      bestScore = score;
+      bestPlayer = p;
+    }
+  });
+  addLog(`🏁 Колода пуста и все спасовали! По числу карт в Домах (${bestScore}) побеждает ${bestPlayer.name}!`);
+  render();
+}
+
+function executeBotTurn() {
+  if (state.gameOver) return;
+  const bot = currentPlayer();
+  if (!bot.isBot) return;
+
+  let movedOnTable = true;
+  while (movedOnTable) {
+    movedOnTable = false;
+    for (let i = 0; i < 4; i++) {
+      const pile = state.piles[i];
+      if (pile.length === 0) continue;
+      const top = pile[pile.length - 1];
+      if (bot.houses.includes(top.suit) && canPlaceOnHouse(top, top.suit)) {
+        pile.pop();
+        state.houses[top.suit].push(top);
+        state.boardChangedThisTurn = true;
+        addLog(`${bot.name} поднял(а) ${formatCard(top)} в свой Дом ${top.suit}.`);
+        movedOnTable = true;
+        if (checkVictory()) return;
+      }
+    }
+  }
+
+  for (let c = 0; c < bot.hand.length; c++) {
+    const card = bot.hand[c];
+    if (bot.houses.includes(card.suit) && canPlaceOnHouse(card, card.suit)) {
+      bot.hand.splice(c, 1);
+      state.houses[card.suit].push(card);
+      state.playedFromHandThisTurn = true;
+      state.boardChangedThisTurn = true;
+      addLog(`${bot.name} выложил(а) с руки ${formatCard(card)} в Дом ${card.suit}.`);
+      endTurn();
+      return;
+    }
+  }
+
+  for (let c = 0; c < bot.hand.length; c++) {
+    const card = bot.hand[c];
+    for (let p = 0; p < 4; p++) {
+      if (canPlaceOnPile(card, p)) {
+        bot.hand.splice(c, 1);
+        state.piles[p].push(card);
+        state.playedFromHandThisTurn = true;
+        state.boardChangedThisTurn = true;
+        addLog(`${bot.name} положил(а) с руки ${formatCard(card)} в Стопку ${p + 1}.`);
+        endTurn();
+        return;
+      }
+    }
+  }
+
+  if (state.boardChangedThisTurn) {
+    resetTurn();
+  }
+  passTurn();
+}
+
+function formatCard(c) {
+  return `${RANK_NAMES[c.rank]}${c.suit}`;
+}
+
+function renderCardHTML(c, extraClass = '', style = '', onclick = '') {
+  return `<div class="card ${c.color} ${extraClass}" style="${style}" onclick="${onclick}">
+    <div class="card-top">${RANK_NAMES[c.rank]}${c.suit}</div>
+    <div class="card-center">${c.suit}</div>
+    <div class="card-bot">${RANK_NAMES[c.rank]}</div>
+  </div>`;
+}
+
+function render() {
+  const p = currentPlayer();
+  const statusEl = document.getElementById('statusBar');
+  if (!p) return;
+
+  if (state.gameOver) {
+    statusEl.textContent = 'Партия завершена! Начните новую игру.';
+  } else {
+    statusEl.textContent = `Ходит: ${p.name} • Колода: ${state.deck.length}`;
+  }
+
+  document.getElementById('deckCount').textContent = state.deck.length;
+  document.getElementById('passCount').textContent = state.passesInRow;
+
+  SUITS.forEach(s => {
+    const owner = state.players.find(pl => pl.houses.includes(s));
+    const lbl = document.getElementById(`label-house-${s}`);
+    lbl.textContent = owner ? `Дом ${s} (${owner.name})` : `Дом ${s} (Буфер)`;
+  });
+
+  for (let i = 0; i < 4; i++) {
+    const container = document.getElementById(`pile-cards-${i}`);
+    const slotEl = document.getElementById(`pile-${i}`);
+    slotEl.classList.remove('targetable');
+
+    if (state.selected && p) {
+      const movingCard = state.selected.zone === 'hand'
+        ? p.hand[state.selected.cardIdx]
+        : state.piles[state.selected.pileIdx][state.selected.cardIdx];
+      if (movingCard && canPlaceOnPile(movingCard, i)) {
+        slotEl.classList.add('targetable');
+      }
+    }
+
+    const pile = state.piles[i] || [];
+    const offset = PILE_OFFSETS[i];
+    const stepMult = pile.length > 6 ? 0.6 : 1;
+
+    container.innerHTML = pile.map((c, idx) => {
+      const isSel = state.selected && state.selected.zone === 'pile' && state.selected.pileIdx === i && idx >= state.selected.cardIdx;
+      const topPos = idx * offset.dy * stepMult;
+      const leftPos = idx * offset.dx * stepMult;
+      return renderCardHTML(
+        c,
+        isSel ? 'selected' : '',
+        `top:${topPos}px; left:${leftPos}px; z-index:${idx + 1};`,
+        `handleCardClick(event, 'pile', ${i}, ${idx})`
+      );
+    }).join('');
+  }
+
+  SUITS.forEach(s => {
+    const container = document.getElementById(`house-cards-${s}`);
+    const slotEl = document.getElementById(`house-${s === '♠' ? 'spades' : s === '♣' ? 'clubs' : s === '♥' ? 'hearts' : 'diamonds'}`);
+    slotEl.classList.remove('targetable');
+
+    if (state.selected && p) {
+      let movingCard = null;
+      if (state.selected.zone === 'hand') {
+        movingCard = p.hand[state.selected.cardIdx];
+      } else if (state.piles[state.selected.pileIdx].length - 1 === state.selected.cardIdx) {
+        movingCard = state.piles[state.selected.pileIdx][state.selected.cardIdx];
+      }
+      if (movingCard && canPlaceOnHouse(movingCard, s)) {
+        slotEl.classList.add('targetable');
+      }
+    }
+
+    const h = state.houses[s] || [];
+    const topCard = h[h.length - 1];
+    container.innerHTML = topCard ? renderCardHTML(topCard, '', 'top:6px;') : '';
+  });
+
+  if (p) {
+    document.getElementById('handOwnerName').textContent = p.name;
+    const badge = document.getElementById('mustPlayBadge');
+    if (state.playedFromHandThisTurn) {
+      badge.textContent = 'ВЫПОЛНЕНО';
+      badge.className = 'badge-req badge-no';
+    } else {
+      badge.textContent = 'ДА (1 карту)';
+      badge.className = 'badge-req badge-yes';
+    }
+
+    const handEl = document.getElementById('handCards');
+    if (state.hotseatHidden || p.isBot) {
+      handEl.innerHTML = `<div class="hint-small">${p.isBot ? 'Ход бота...' : 'Карты скрыты до передачи хода'}</div>`;
+    } else {
+      handEl.innerHTML = p.hand.map((c, idx) => {
+        const isSel = state.selected && state.selected.zone === 'hand' && state.selected.cardIdx === idx;
+        return renderCardHTML(c, `in-hand ${isSel ? 'selected' : ''}`, '', `handleCardClick(event, 'hand', -1, ${idx})`);
+      }).join('');
+    }
+  }
+
+  const isMyTurn = !state.gameOver && p && !p.isBot && !state.hotseatHidden;
+  document.getElementById('btnReset').disabled = !isMyTurn || !state.boardChangedThisTurn;
+  document.getElementById('btnEndTurn').disabled = !isMyTurn || !state.playedFromHandThisTurn;
+  document.getElementById('btnPass').disabled = !isMyTurn || state.boardChangedThisTurn || state.playedFromHandThisTurn;
+
+  const pList = document.getElementById('playersList');
+  if (state.players && state.players.length > 0) {
+    pList.innerHTML = state.players.map((pl, idx) => {
+      const score = pl.houses.reduce((acc, s) => acc + (state.houses[s] ? state.houses[s].length : 0), 0);
+      const maxScore = pl.houses.length * 13;
+      return `<div class="player-row ${idx === state.turnIndex ? 'active-turn' : ''}">
+        <div>
+          <strong>${pl.name}</strong><br>
+          <span class="hint-small">Дома: ${pl.houses.join(', ')} • Карт в руке: ${pl.hand.length}</span>
+        </div>
+        <div style="font-weight:700; color:var(--gold);">${score}/${maxScore}</div>
+      </div>`;
+    }).join('');
+  }
+}
+</script>
+</body>
+</html>
